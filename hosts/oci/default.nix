@@ -19,8 +19,17 @@
     };
     secrets = {
       "daidai.yaml".owner = me.userName;
+      "daidai_gh_token" = {
+        owner = me.userName;
+        group = "wheel";
+        mode = "0440";
+      };
     };
   };
+
+  nix.extraOptions = ''
+    !include ${config.sops.secrets."daidai_gh_token".path}
+  '';
 
   networking = {
     hostName = "oci";
