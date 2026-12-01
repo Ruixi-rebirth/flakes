@@ -26,6 +26,13 @@
         mode = "0440";
       };
     };
+    templates."daidai-gh-env" = {
+      owner = me.userName;
+      mode = "0400";
+      content = ''
+        GH_TOKEN=${config.sops.placeholder."daidai_gh_token_for_self"}
+      '';
+    };
   };
 
   nix.extraOptions = ''
@@ -138,7 +145,7 @@
   systemd.services.daidai = {
     serviceConfig = {
       User = me.userName;
-      EnvironmentFile = config.sops.secrets."daidai_gh_token_for_self".path;
+      EnvironmentFile = config.sops.templates."daidai-gh-env".path;
     };
     environment.HOME = "/home/${me.userName}";
   };
