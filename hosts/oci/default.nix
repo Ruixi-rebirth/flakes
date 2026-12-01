@@ -19,7 +19,8 @@
     };
     secrets = {
       "daidai.yaml".owner = me.userName;
-      "daidai_gh_token" = {
+      "daidai_gh_token_for_self".owner = me.userName;
+      "daidai_gh_token_clone_pv_repo_for_me" = {
         owner = me.userName;
         group = "wheel";
         mode = "0440";
@@ -28,7 +29,7 @@
   };
 
   nix.extraOptions = ''
-    !include ${config.sops.secrets."daidai_gh_token".path}
+    !include ${config.sops.secrets."daidai_gh_token_clone_pv_repo_for_me".path}
   '';
 
   networking = {
@@ -135,7 +136,10 @@
   };
 
   systemd.services.daidai = {
-    serviceConfig.User = me.userName;
+    serviceConfig = {
+      User = me.userName;
+      EnvironmentFile = config.sops.secrets."daidai_gh_token_for_self".path;
+    };
     environment.HOME = "/home/${me.userName}";
   };
 }
