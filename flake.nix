@@ -144,6 +144,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable-small";
+    wanxiang-grammar = {
+      url = "file+https://github.com/amzxyz/RIME-LMDG/releases/download/LTS/wanxiang-lts-zh-hans.gram";
+      flake = false;
+    };
     bili-live-tui = {
       url = "github:Ruixi-rebirth/bili-live-tui";
     };

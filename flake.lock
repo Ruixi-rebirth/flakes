@@ -2228,7 +2228,8 @@
         "rust-overlay": "rust-overlay_3",
         "rvc": "rvc",
         "sops-nix": "sops-nix",
-        "treefmt-nix": "treefmt-nix_7"
+        "treefmt-nix": "treefmt-nix_7",
+        "wanxiang-grammar": "wanxiang-grammar"
       }
     },
     "rust-overlay": {
@@ -2637,6 +2638,18 @@
         "owner": "voldikss",
         "repo": "vim-translator",
         "type": "github"
+      }
+    },
+    "wanxiang-grammar": {
+      "flake": false,
+      "locked": {
+        "narHash": "sha256-3wul8PM4uLqVmrshWV3gShzztQE3C5Zc6cZmLEAI57k=",
+        "type": "file",
+        "url": "https://github.com/amzxyz/RIME-LMDG/releases/download/LTS/wanxiang-lts-zh-hans.gram"
+      },
+      "original": {
+        "type": "file",
+        "url": "https://github.com/amzxyz/RIME-LMDG/releases/download/LTS/wanxiang-lts-zh-hans.gram"
       }
     }
   },

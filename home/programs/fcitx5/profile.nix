@@ -5,7 +5,7 @@
   # Layout
   Default Layout=us
   # Default Input Method
-  DefaultIM=pinyin
+  DefaultIM=rime
 
   [Groups/0/Items/0]
   # Name
@@ -17,6 +17,10 @@
   # Name
   Name=pinyin
   # Layout
+  Layout=
+
+  [Groups/0/Items/2]
+  Name=rime
   Layout=
 
   [GroupOrder]
