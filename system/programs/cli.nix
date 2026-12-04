@@ -36,6 +36,7 @@
       gptfdisk
       just
       android-tools
+      payload-dumper-go
       nixfmt
       ripgrep
     ]);
