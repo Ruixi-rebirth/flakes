@@ -10,7 +10,13 @@
     type = "fcitx5";
     fcitx5 = {
       addons = with pkgs; [
-        (fcitx5-rime.override { rimeDataPkgs = [ rime-ice ]; })
+        (fcitx5-rime.override {
+          rimeDataPkgs = [
+            rime-ice
+            rime-zhwiki
+            rime-moegirl
+          ];
+        })
         qt6Packages.fcitx5-chinese-addons
         fcitx5-table-extra
         fcitx5-pinyin-moegirl
@@ -22,6 +28,11 @@
   home.file = {
     ".config/fcitx5/conf/classicui.conf".text = import ./classicui.nix { inherit appearance; };
     ".config/fcitx5/profile".text = import ./profile.nix;
+    ".local/share/fcitx5/rime/rime_ice.dict.yaml".source =
+      pkgs.runCommand "rime_ice.dict.yaml" { } ''
+        substitute "${pkgs.rime-ice}/share/rime-data/rime_ice.dict.yaml" "$out" \
+          --replace-fail $'\n...\n' $'\n  - zhwiki\n  - moegirl\n...\n'
+      '';
     ".local/share/fcitx5/rime/default.custom.yaml".text = ''
       patch:
         __include: rime_ice_suggestion:/
