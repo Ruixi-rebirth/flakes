@@ -20,7 +20,7 @@
     secrets = {
       "daidai.yaml".owner = me.userName;
       "daidai_gh_token_for_self".owner = me.userName;
-      "daidai_gh_token_clone_pv_repo_for_me" = {
+      NIX_ACCESS_TOKENS = {
         owner = me.userName;
         group = "wheel";
         mode = "0440";
@@ -36,7 +36,7 @@
   };
 
   nix.extraOptions = ''
-    !include ${config.sops.secrets."daidai_gh_token_clone_pv_repo_for_me".path}
+    !include ${config.sops.secrets.NIX_ACCESS_TOKENS.path}
   '';
 
   networking = {
