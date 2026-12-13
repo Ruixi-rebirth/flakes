@@ -234,11 +234,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797144017,
-        "narHash": "sha256-9oq0xA4EUOvdbaBpudNqGW4f7wcAT4XAPxKaRq/5h4Q=",
+        "lastModified": 1797155697,
+        "narHash": "sha256-ceejiwAcXCC6xW9+C/Hz2JxFZfXM6u/m76rE/6rc3FQ=",
         "owner": "Ruixi-rebirth",
         "repo": "daidai",
-        "rev": "fbd4ff09ceb0de5318488007a1f3e0260a8407ba",
+        "rev": "51fa64ee6da2b3d35da1bd1d00f01cdc384ccbd5",
         "type": "github"
       },
       "original": {
