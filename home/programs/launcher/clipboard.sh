@@ -10,26 +10,26 @@ SEPARATOR="━━━━━━━━━━━━━━━━━━━━━━━
 
 # Use -u 0 to mark first line as urgent, -a 1 for second line as active
 CHOICE=$( (
-  echo "$CLEAR_OPTION"
-  echo "$SEPARATOR"
-  cliphist list
+	echo "$CLEAR_OPTION"
+	echo "$SEPARATOR"
+	cliphist list
 ) | rofi -dmenu -p "󰅍" -theme "$THEME" -u 0 -a 1)
 
 case "$CHOICE" in
 "$CLEAR_OPTION")
-  CONFIRM=$(echo -e "Yes\nNo" | rofi -dmenu -p "Clear history and reset IDs?" -theme "$THEME")
-  if [ "$CONFIRM" == "Yes" ]; then
-    cliphist wipe
-    rm -rf ~/.cache/cliphist/
-  fi
-  ;;
+	CONFIRM=$(echo -e "Yes\nNo" | rofi -dmenu -p "Clear history and reset IDs?" -theme "$THEME")
+	if [ "$CONFIRM" == "Yes" ]; then
+		cliphist wipe
+		rm -rf ~/.cache/cliphist/
+	fi
+	;;
 "$SEPARATOR" | "")
-  exit 0
-  ;;
+	exit 0
+	;;
 *)
-  # Ensure we only process if it's a valid cliphist item
-  if [ -n "$CHOICE" ]; then
-    echo "$CHOICE" | cliphist decode | wl-copy
-  fi
-  ;;
+	# Ensure we only process if it's a valid cliphist item
+	if [ -n "$CHOICE" ]; then
+		echo "$CHOICE" | cliphist decode | wl-copy
+	fi
+	;;
 esac
