@@ -2,6 +2,7 @@
   pkgs,
   inputs,
   lib,
+  nixpkgsInput ? inputs.nixpkgs,
   ...
 }:
 {
@@ -12,7 +13,7 @@
 
   nix = {
     channel.enable = false;
-    nixPath = [ "nixpkgs=${inputs.nixpkgs}" ];
+    nixPath = [ "nixpkgs=${nixpkgsInput}" ];
     settings = {
       nix-path = lib.mkForce "nixpkgs=flake:nixpkgs";
       experimental-features = [
@@ -36,7 +37,7 @@
       options = "--delete-older-than 2d";
     };
     package = pkgs.nixVersions.latest;
-    registry.nixpkgs.flake = inputs.nixpkgs;
+    registry.nixpkgs.flake = nixpkgsInput;
   };
 
 }

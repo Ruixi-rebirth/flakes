@@ -144,6 +144,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable-small";
+    nixpkgs-stable.url = "github:nixos/nixpkgs/nixos-26.11";
     wanxiang-grammar = {
       url = "file+https://github.com/amzxyz/RIME-LMDG/releases/download/LTS/wanxiang-lts-zh-hans.gram";
       flake = false;
@@ -177,7 +178,7 @@
     go-musicfox.url = "github:go-musicfox/go-musicfox";
     daidai = {
       url = "github:Ruixi-rebirth/daidai";
-      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nixpkgs.follows = "nixpkgs-stable";
     };
   };
 

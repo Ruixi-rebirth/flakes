@@ -87,9 +87,10 @@
           (mkHomeManager "yu")
         ];
       };
-      oci = nixosSystem {
+      oci = inputs.nixpkgs-stable.lib.nixosSystem {
         specialArgs = specialArgs // {
           enableLanzaboote = false;
+          nixpkgsInput = inputs.nixpkgs-stable;
         };
         modules = [
           ./oci
