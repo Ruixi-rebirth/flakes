@@ -147,7 +147,8 @@ jobs:
 
             try {
               // Using the high-performance model confirmed available for your account
-              const modelName = "models/gemini-2.5-flash";
+              const modelName = "models/gemini-4-hydrogen";
+              const modelId = modelName.replace(/^models\//, "");
               const url = `https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent?key=${process.env.GEMINI_API_KEY}`;
               
               const response = await fetch(url, {
@@ -165,7 +166,7 @@ jobs:
                   owner: context.repo.owner,
                   repo: context.repo.repo,
                   issue_number: context.issue.number,
-                  body: "🤖 **Gemini AI Assistant**\n\n" + aiText + "\n\n---\n*Context-aware response powered by Gemini 2.5 Flash.*"
+                  body: "🤖 **Gemini AI Assistant**\n\n" + aiText + `\n\n---\n*Context-aware response powered by \`${modelId}\`.*`
                 });
                 
                 // Add a label to indicate AI has participated
