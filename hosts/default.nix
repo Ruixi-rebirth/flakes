@@ -13,6 +13,7 @@
       specialArgs = {
         inherit inputs self me;
         appearance = import ../lib/appearance.nix;
+        nixpkgsInput = inputs.nixpkgs;
       };
       mkHomeManager = hostName: {
         home-manager = {

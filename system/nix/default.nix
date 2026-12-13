@@ -2,7 +2,7 @@
   pkgs,
   inputs,
   lib,
-  nixpkgsInput ? inputs.nixpkgs,
+  nixpkgsInput,
   ...
 }:
 {
