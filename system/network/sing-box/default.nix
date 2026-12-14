@@ -123,72 +123,30 @@ in
         hy2_enc=$(printf %s "$hy2" | ${pkgs.jq}/bin/jq -sRr @uri)
         cert_sha256=$(${pkgs.openssl}/bin/openssl x509 -noout -fingerprint -sha256 -in "${certFile}" 2>/dev/null | cut -d= -f2 | tr -d :)
 
-        is_valid_public_ipv4() {
-          local ip="$1"
-          [[ "$ip" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || return 1
-          local IFS=.
-          read -r o1 o2 o3 o4 <<< "$ip"
-          local o
-          for o in "$o1" "$o2" "$o3" "$o4"; do
-            (( 10#$o >= 0 && 10#$o <= 255 )) || return 1
-          done
-          # Reject loopback, unspecified, RFC1918, link-local, CGNAT
-          if (( 10#$o1 == 0 || 10#$o1 == 10 || 10#$o1 == 127 )) ||
-             (( 10#$o1 == 169 && 10#$o2 == 254 )) ||
-             (( 10#$o1 == 172 && 10#$o2 >= 16 && 10#$o2 <= 31 )) ||
-             (( 10#$o1 == 192 && 10#$o2 == 168 )) ||
-             (( 10#$o1 == 100 && 10#$o2 >= 64 && 10#$o2 <= 127 )); then
-            return 1
-          fi
-          return 0
+        is_public_ipv4() {
+          [[ $1 =~ ^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$ ]] || return 1
+          local a=$((10#''${BASH_REMATCH[1]})) b=$((10#''${BASH_REMATCH[2]})) c=$((10#''${BASH_REMATCH[3]})) d=$((10#''${BASH_REMATCH[4]}))
+          (( a <= 255 && b <= 255 && c <= 255 && d <= 255 )) || return 1
+          ! (( a == 0 || a == 10 || a == 127 || (a == 100 && b >= 64 && b <= 127) || (a == 169 && b == 254) || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168) ))
         }
 
         fetch_public_ipv4() {
-          local iface_ip="''${1:-}"
+          local iface="''${1:-}" ip
+          if [ -n "$iface" ] && is_public_ipv4 "$iface"; then printf '%s\n' "$iface"; return 0; fi
 
-          # 1. Zero-network fast path: interface already holds a public IPv4
-          if [ -n "$iface_ip" ] && is_valid_public_ipv4 "$iface_ip"; then
-            printf '%s\n' "$iface_ip"
-            return 0
-          fi
-
-          # 2. Direct DNS queries by IP (works even before system DNS is ready)
-          local dig_args=(-4 +short +time=2 +tries=1)
-          if [ -n "$iface_ip" ]; then
-            dig_args+=(-b "$iface_ip")
-          fi
-          local raw ip
-          for query in \
-            "@1.1.1.1 ch txt whoami.cloudflare" \
-            "@208.67.222.222 A myip.opendns.com"; do
+          local dig_opts=(-4 +short +time=2 +tries=1)
+          [ -n "$iface" ] && dig_opts+=(-b "$iface")
+          for q in "@1.1.1.1 ch txt whoami.cloudflare" "@208.67.222.222 A myip.opendns.com"; do
             # shellcheck disable=SC2086
-            raw=$(${pkgs.dig}/bin/dig "''${dig_args[@]}" $query 2>/dev/null | head -n1 || true)
-            ip=$(printf '%s' "$raw" | ${pkgs.coreutils}/bin/tr -d '"[:space:]')
-            if is_valid_public_ipv4 "$ip"; then
-              printf '%s\n' "$ip"
-              return 0
-            fi
+            ip=$(${pkgs.dig}/bin/dig "''${dig_opts[@]}" $q 2>/dev/null | head -n1 | tr -d '"[:space:]' || true)
+            if is_public_ipv4 "$ip"; then printf '%s\n' "$ip"; return 0; fi
           done
 
-          # 3. HTTPS fallback
-          local curl_args=(-4fsS --connect-timeout 3 --max-time 6)
-          if [ -n "$iface_ip" ]; then
-            curl_args+=(--interface "$iface_ip")
-          fi
-          local endpoints=(
-            "https://api.ipify.org"
-            "https://icanhazip.com"
-            "https://checkip.amazonaws.com"
-            "https://ifconfig.me/ip"
-          )
-          local url
-          for url in "''${endpoints[@]}"; do
-            raw=$(${pkgs.curl}/bin/curl "''${curl_args[@]}" "$url" 2>/dev/null || true)
-            ip=$(printf '%s' "$raw" | ${pkgs.coreutils}/bin/tr -d '[:space:]')
-            if is_valid_public_ipv4 "$ip"; then
-              printf '%s\n' "$ip"
-              return 0
-            fi
+          local curl_opts=(-4fsS --connect-timeout 3 --max-time 6)
+          [ -n "$iface" ] && curl_opts+=(--interface "$iface")
+          for url in https://api.ipify.org https://icanhazip.com https://checkip.amazonaws.com; do
+            ip=$(${pkgs.curl}/bin/curl "''${curl_opts[@]}" "$url" 2>/dev/null | tr -d '[:space:]' || true)
+            if is_public_ipv4 "$ip"; then printf '%s\n' "$ip"; return 0; fi
           done
           return 1
         }
