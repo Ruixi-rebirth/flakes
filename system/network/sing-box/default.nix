@@ -123,28 +123,111 @@ in
         hy2_enc=$(printf %s "$hy2" | ${pkgs.jq}/bin/jq -sRr @uri)
         cert_sha256=$(${pkgs.openssl}/bin/openssl x509 -noout -fingerprint -sha256 -in "${certFile}" 2>/dev/null | cut -d= -f2 | tr -d :)
 
+        is_valid_public_ipv4() {
+          local ip="$1"
+          [[ "$ip" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || return 1
+          local IFS=.
+          read -r o1 o2 o3 o4 <<< "$ip"
+          local o
+          for o in "$o1" "$o2" "$o3" "$o4"; do
+            (( 10#$o >= 0 && 10#$o <= 255 )) || return 1
+          done
+          # Reject loopback, unspecified, RFC1918, link-local, CGNAT
+          if (( 10#$o1 == 0 || 10#$o1 == 10 || 10#$o1 == 127 )) ||
+             (( 10#$o1 == 169 && 10#$o2 == 254 )) ||
+             (( 10#$o1 == 172 && 10#$o2 >= 16 && 10#$o2 <= 31 )) ||
+             (( 10#$o1 == 192 && 10#$o2 == 168 )) ||
+             (( 10#$o1 == 100 && 10#$o2 >= 64 && 10#$o2 <= 127 )); then
+            return 1
+          fi
+          return 0
+        }
+
+        fetch_public_ipv4() {
+          local iface_ip="''${1:-}"
+
+          # 1. Zero-network fast path: interface already holds a public IPv4
+          if [ -n "$iface_ip" ] && is_valid_public_ipv4 "$iface_ip"; then
+            printf '%s\n' "$iface_ip"
+            return 0
+          fi
+
+          # 2. Direct DNS queries by IP (works even before system DNS is ready)
+          local dig_args=(-4 +short +time=2 +tries=1)
+          if [ -n "$iface_ip" ]; then
+            dig_args+=(-b "$iface_ip")
+          fi
+          local raw ip
+          for query in \
+            "@1.1.1.1 ch txt whoami.cloudflare" \
+            "@208.67.222.222 A myip.opendns.com"; do
+            # shellcheck disable=SC2086
+            raw=$(${pkgs.dig}/bin/dig "''${dig_args[@]}" $query 2>/dev/null | head -n1 || true)
+            ip=$(printf '%s' "$raw" | ${pkgs.coreutils}/bin/tr -d '"[:space:]')
+            if is_valid_public_ipv4 "$ip"; then
+              printf '%s\n' "$ip"
+              return 0
+            fi
+          done
+
+          # 3. HTTPS fallback
+          local curl_args=(-4fsS --connect-timeout 3 --max-time 6)
+          if [ -n "$iface_ip" ]; then
+            curl_args+=(--interface "$iface_ip")
+          fi
+          local endpoints=(
+            "https://api.ipify.org"
+            "https://icanhazip.com"
+            "https://checkip.amazonaws.com"
+            "https://ifconfig.me/ip"
+          )
+          local url
+          for url in "''${endpoints[@]}"; do
+            raw=$(${pkgs.curl}/bin/curl "''${curl_args[@]}" "$url" 2>/dev/null || true)
+            ip=$(printf '%s' "$raw" | ${pkgs.coreutils}/bin/tr -d '[:space:]')
+            if is_valid_public_ipv4 "$ip"; then
+              printf '%s\n' "$ip"
+              return 0
+            fi
+          done
+          return 1
+        }
+
         # Discover all public IP addresses (IPv4 & IPv6)
         if [ "''${#positional_hosts[@]}" -gt 0 ]; then
           hosts=("''${positional_hosts[@]}")
         else
-          mapfile -t local_ips < <(${pkgs.iproute2}/bin/ip -j -4 addr show scope global | ${pkgs.jq}/bin/jq -r '.[].addr_info[].local')
-          hosts=()
+          mapfile -t local_ips < <(
+            ${pkgs.iproute2}/bin/ip -j -4 addr show scope global |
+              ${pkgs.jq}/bin/jq -r '.[] | select(.ifname | test("^(docker|br-|veth|cni|podman|virbr|tailscale|wg|dae)") | not) | .addr_info[]? | select(.local != null) | .local'
+          )
+          v4_hosts=()
           for ip in "''${local_ips[@]}"; do
-            pub_ip=$(${pkgs.curl}/bin/curl -4s --interface "$ip" --max-time 3 https://icanhazip.com 2>/dev/null || true)
-            if [ -n "$pub_ip" ]; then
-              hosts+=("$pub_ip")
+            if pub_ip=$(fetch_public_ipv4 "$ip"); then
+              v4_hosts+=("$pub_ip")
             fi
           done
-          if [ "''${#hosts[@]}" -eq 0 ]; then
-            fallback=$(${pkgs.curl}/bin/curl -4s --max-time 3 https://icanhazip.com 2>/dev/null || echo "127.0.0.1")
-            hosts+=("$fallback")
+          if [ "''${#v4_hosts[@]}" -eq 0 ]; then
+            if pub_ip=$(fetch_public_ipv4 ""); then
+              v4_hosts+=("$pub_ip")
+            fi
+          fi
+
+          if [ "''${#local_ips[@]}" -gt 0 ] && [ "''${#v4_hosts[@]}" -eq 0 ]; then
+            echo "Error: failed to discover a valid public IPv4 address (refusing to fallback to 127.0.0.1)" >&2
+            exit 1
           fi
 
           # Discover public IPv6 addresses
-          mapfile -t v6_ips < <(${pkgs.iproute2}/bin/ip -j -6 addr show scope global | ${pkgs.jq}/bin/jq -r '.[].addr_info[]? | select(.scope == "global" and .local != null) | .local')
-          for ip6 in "''${v6_ips[@]}"; do
-            hosts+=("$ip6")
-          done
+          mapfile -t v6_ips < <(
+            ${pkgs.iproute2}/bin/ip -j -6 addr show scope global |
+              ${pkgs.jq}/bin/jq -r '.[] | select(.ifname | test("^(docker|br-|veth|cni|podman|virbr|tailscale|wg|dae)") | not) | .addr_info[]? | select(.scope == "global" and .local != null) | .local'
+          )
+          hosts=("''${v4_hosts[@]}" "''${v6_ips[@]}")
+          if [ "''${#hosts[@]}" -eq 0 ]; then
+            echo "Error: no public IPv4 or IPv6 addresses discovered" >&2
+            exit 1
+          fi
         fi
 
         # Deduplicate hosts
@@ -194,8 +277,10 @@ in
         # Export base64 subscription file for Caddy (only when explicitly requested)
         if [ "$export_sub" = true ]; then
           mkdir -p "${subDir}"
-          printf "%s\n" "''${all_links[@]}" | ${pkgs.coreutils}/bin/base64 -w0 > "${subDir}/''${uuid}"
-          chmod 644 "${subDir}/''${uuid}"
+          tmp_sub=$(${pkgs.coreutils}/bin/mktemp "${subDir}/.''${uuid}.XXXXXX")
+          printf "%s\n" "''${all_links[@]}" | ${pkgs.coreutils}/bin/base64 -w0 > "$tmp_sub"
+          chmod 644 "$tmp_sub"
+          mv -f "$tmp_sub" "${subDir}/''${uuid}"
         fi
 
         if [ "$output_json" = true ]; then
@@ -387,10 +472,16 @@ in
         "sops-nix.service"
       ];
       wants = [ "network-online.target" ];
+      unitConfig = {
+        StartLimitIntervalSec = 300;
+        StartLimitBurst = 10;
+      };
       serviceConfig = {
         Type = "oneshot";
         ExecStart = "${config.system.path}/bin/singbox-links --export";
         RemainAfterExit = true;
+        Restart = "on-failure";
+        RestartSec = "5s";
       };
     };
 
