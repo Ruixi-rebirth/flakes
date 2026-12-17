@@ -3,12 +3,11 @@
   stdenv,
   fetchurl,
   dpkg,
-  asar,
-  nodejs,
   autoPatchelfHook,
   makeWrapper,
   coreutils,
   gnused,
+  procps,
   alsa-lib,
   at-spi2-core,
   gtk3,
@@ -22,20 +21,25 @@
   nss,
   util-linux,
   xdg-utils,
+  commandLineArgs ? "",
 }:
 
-stdenv.mkDerivation rec {
+let
+  extraArgs =
+    if lib.isList commandLineArgs then lib.escapeShellArgs commandLineArgs else commandLineArgs;
+  hasOzonePlatform = lib.hasInfix "--ozone-platform" extraArgs;
+in
+stdenv.mkDerivation (finalAttrs: {
   pname = "binance";
-  version = "2.1.0";
+  version = "2.6.1";
 
   src = fetchurl {
-    url = "https://github.com/binance/desktop/releases/download/v${version}/binance-${version}-amd64-linux.deb";
-    sha256 = "8b05ddbeb15f0d40e9554d27a37bb0695ac01da3f96ab5626da2d9fb8cce560c";
+    url = "https://download.binance.com/desktop/linux/production/binance-${finalAttrs.version}-amd64-linux.deb";
+    hash = "sha512-plYOMx1lt+/esU8bRVmNVNmtJCoZalaPCPkoDUlrGV7TzeRfZ2xeVzSem0HJYfGsLSZCZ7OY/w4EGbAE1IFmPA==";
   };
 
   nativeBuildInputs = [
     dpkg
-    nodejs
     autoPatchelfHook
     makeWrapper
   ];
@@ -55,6 +59,9 @@ stdenv.mkDerivation rec {
     nss
   ];
 
+  dontConfigure = true;
+  dontBuild = true;
+
   unpackPhase = ''
     dpkg-deb -x $src .
   '';
@@ -65,10 +72,8 @@ stdenv.mkDerivation rec {
     mkdir -p $out/bin $out/share
     cp -r opt $out/
     cp -r usr/share/* $out/share/
-
-    chmod u+w "$out/opt/Binance/resources/app.asar"
-    node ${./enable-hardware-acceleration.cjs} \
-      "${asar}/lib/node_modules/@electron/asar" "$out/opt/Binance/resources/app.asar"
+    rm -f "$out/opt/Binance/resources/app-update.yml" \
+      "$out/opt/Binance/resources/package-type"
 
     if [ -f "$out/share/applications/binance.desktop" ]; then
       substituteInPlace "$out/share/applications/binance.desktop" \
@@ -76,9 +81,16 @@ stdenv.mkDerivation rec {
     fi
 
     makeWrapper "$out/opt/Binance/binance" "$out/opt/Binance/binance-wrapped" \
-      --prefix LD_LIBRARY_PATH : "${lib.makeLibraryPath buildInputs}" \
-      --prefix PATH : "${lib.makeBinPath [ xdg-utils ]}" \
-      --add-flags "\''${NIXOS_OZONE_WL:+\''${WAYLAND_DISPLAY:+--ozone-platform=wayland}}"
+      --prefix LD_LIBRARY_PATH : "${lib.makeLibraryPath finalAttrs.buildInputs}" \
+      --prefix PATH : "${
+        lib.makeBinPath [
+          procps
+          xdg-utils
+        ]
+      }"${
+        lib.optionalString (!hasOzonePlatform)
+          " --add-flags ${lib.escapeShellArg "\${NIXOS_OZONE_WL:+\${WAYLAND_DISPLAY:+--ozone-platform=wayland}}"}"
+      }${lib.optionalString (extraArgs != "") " --add-flags ${lib.escapeShellArg extraArgs}"}
 
     install -m755 ${./fontconfig-compat.sh} "$out/opt/Binance/fontconfig-compat"
     patchShebangs "$out/opt/Binance/fontconfig-compat"
@@ -99,6 +111,7 @@ stdenv.mkDerivation rec {
   meta = {
     description = "Binance Desktop Application";
     homepage = "https://www.binance.com/";
+    mainProgram = "binance";
     platforms = [ "x86_64-linux" ];
   };
-}
+})

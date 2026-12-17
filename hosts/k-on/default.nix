@@ -57,6 +57,7 @@ in
   services = {
     tlp.enable = true;
     auto-cpufreq.enable = true;
+    upower.enable = true;
     xserver.videoDrivers = [ "nvidia" ];
   };
 
@@ -108,7 +109,6 @@ in
     ]
     ++ [
       nvidia-offload
-      (pkgs.callPackage ../../pkgs/binance { })
       perf
       flamegraph
     ];
