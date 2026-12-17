@@ -23,6 +23,7 @@
   services.blueman.enable = true;
 
   security.pam.services.swaylock = { };
+  services.gnome.gnome-keyring.enable = true;
 
   environment = {
     systemPackages = with pkgs; [
