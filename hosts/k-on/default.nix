@@ -108,6 +108,7 @@ in
     ]
     ++ [
       nvidia-offload
+      (pkgs.callPackage ../../pkgs/binance { })
       perf
       flamegraph
     ];
