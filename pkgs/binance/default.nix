@@ -6,8 +6,6 @@
   autoPatchelfHook,
   makeWrapper,
   wrapGAppsHook3,
-  coreutils,
-  gnused,
   procps,
   alsa-lib,
   at-spi2-core,
@@ -20,7 +18,6 @@
   libxscrnsaver,
   libxtst,
   nss,
-  util-linux,
   xdg-utils,
   commandLineArgs ? "",
 }:
@@ -74,22 +71,16 @@ stdenv.mkDerivation (finalAttrs: {
     rm -f "$out/lib/binance/resources/app-update.yml" \
       "$out/lib/binance/resources/package-type"
 
-    if [ -f "$out/share/applications/binance.desktop" ]; then
-      substituteInPlace "$out/share/applications/binance.desktop" \
-        --replace-fail "/opt/Binance/binance" "$out/bin/binance"
-    fi
-
-    # Filter out newer Fontconfig rules incompatible with the bundled Electron.
-    install -m755 ${./fontconfig-compat.sh} "$out/lib/binance/fontconfig-compat"
-    patchShebangs "$out/lib/binance/fontconfig-compat"
+    substituteInPlace "$out/share/applications/binance.desktop" \
+      --replace-fail "/opt/Binance/binance" "$out/bin/binance"
 
     runHook postInstall
   '';
 
   postFixup = ''
-    makeWrapper "$out/lib/binance/binance" "$out/lib/binance/binance-wrapped" \
+    makeWrapper "$out/lib/binance/binance" "$out/bin/binance" \
       "''${gappsWrapperArgs[@]}" \
-      --prefix PATH : "${
+      --suffix PATH : "${
         lib.makeBinPath [
           procps
           xdg-utils
@@ -97,16 +88,6 @@ stdenv.mkDerivation (finalAttrs: {
       }" \
       --add-flags "\''${NIXOS_OZONE_WL:+\''${WAYLAND_DISPLAY:+--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --enable-wayland-ime=true}}" \
       --add-flags ${lib.escapeShellArg commandLineArgs}
-
-    # Binance queries ps by session ID using its main process PID.
-    makeWrapper "$out/lib/binance/fontconfig-compat" "$out/bin/binance" \
-      --prefix PATH : "${
-        lib.makeBinPath [
-          coreutils
-          gnused
-        ]
-      }" \
-      --add-flags "${lib.getExe' util-linux "setsid"} --wait $out/lib/binance/binance-wrapped"
   '';
 
   meta = {
