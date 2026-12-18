@@ -14,7 +14,6 @@
   libglvnd,
   libnotify,
   libsecret,
-  libuuid,
   libxscrnsaver,
   libxtst,
   nss,
@@ -53,7 +52,6 @@ stdenv.mkDerivation (finalAttrs: {
   runtimeDependencies = [
     libglvnd
     libnotify
-    libuuid
   ];
 
   dontConfigure = true;
@@ -82,6 +80,7 @@ stdenv.mkDerivation (finalAttrs: {
       "''${gappsWrapperArgs[@]}" \
       --suffix PATH : "${
         lib.makeBinPath [
+          # Used at runtime for periodic resource monitoring
           procps
           xdg-utils
         ]
@@ -97,5 +96,6 @@ stdenv.mkDerivation (finalAttrs: {
     sourceProvenance = with lib.sourceTypes; [ binaryNativeCode ];
     mainProgram = "binance";
     platforms = [ "x86_64-linux" ];
+    maintainers = [ ];
   };
 })
