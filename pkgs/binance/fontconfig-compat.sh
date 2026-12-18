@@ -11,12 +11,13 @@ if [[ -n ${FONTCONFIG_FILE:-} || -n ${FONTCONFIG_PATH:-} || ! -r $system_config 
 	exec "$@"
 fi
 
-config_dir=$(mktemp -d /tmp/binance-fontconfig.XXXXXX)
+config_dir=$(mktemp -d "${TMPDIR:-/tmp}/binance-fontconfig.XXXXXX")
 trap 'rm -rf -- "$config_dir"' EXIT
 mkdir "$config_dir/conf.d"
 
 for rule in /etc/fonts/conf.d/*.conf; do
 	[[ -e $rule ]] || continue
+	# Skip rules using syntax unsupported by the bundled Fontconfig.
 	case ${rule##*/} in
 	48-guessfamily.conf | 48-spacing.conf | 49-sansserif.conf) continue ;;
 	esac

@@ -5,6 +5,7 @@
   dpkg,
   autoPatchelfHook,
   makeWrapper,
+  wrapGAppsHook3,
   coreutils,
   gnused,
   procps,
@@ -24,11 +25,6 @@
   commandLineArgs ? "",
 }:
 
-let
-  extraArgs =
-    if lib.isList commandLineArgs then lib.escapeShellArgs commandLineArgs else commandLineArgs;
-  hasOzonePlatform = lib.hasInfix "--ozone-platform" extraArgs;
-in
 stdenv.mkDerivation (finalAttrs: {
   pname = "binance";
   version = "2.6.1";
@@ -42,6 +38,7 @@ stdenv.mkDerivation (finalAttrs: {
     dpkg
     autoPatchelfHook
     makeWrapper
+    wrapGAppsHook3
   ];
 
   buildInputs = [
@@ -49,68 +46,74 @@ stdenv.mkDerivation (finalAttrs: {
     alsa-lib
     at-spi2-core
     gtk3
-    libgbm
-    libglvnd
-    libnotify
-    libsecret
-    libuuid
     libxscrnsaver
     libxtst
     nss
   ];
 
+  runtimeDependencies = [
+    libgbm
+    libglvnd
+    libnotify
+    libsecret
+    libuuid
+  ];
+
   dontConfigure = true;
   dontBuild = true;
-
-  unpackPhase = ''
-    dpkg-deb -x $src .
-  '';
+  dontWrapGApps = true;
 
   installPhase = ''
     runHook preInstall
 
-    mkdir -p $out/bin $out/share
-    cp -r opt $out/
+    mkdir -p $out/bin $out/lib/binance $out/share
+    cp -r opt/Binance/* $out/lib/binance/
     cp -r usr/share/* $out/share/
-    rm -f "$out/opt/Binance/resources/app-update.yml" \
-      "$out/opt/Binance/resources/package-type"
+
+    # Disable built-in auto-updater.
+    rm -f "$out/lib/binance/resources/app-update.yml" \
+      "$out/lib/binance/resources/package-type"
 
     if [ -f "$out/share/applications/binance.desktop" ]; then
       substituteInPlace "$out/share/applications/binance.desktop" \
         --replace-fail "/opt/Binance/binance" "$out/bin/binance"
     fi
 
-    makeWrapper "$out/opt/Binance/binance" "$out/opt/Binance/binance-wrapped" \
-      --prefix LD_LIBRARY_PATH : "${lib.makeLibraryPath finalAttrs.buildInputs}" \
+    # Filter out newer Fontconfig rules incompatible with the bundled Electron.
+    install -m755 ${./fontconfig-compat.sh} "$out/lib/binance/fontconfig-compat"
+    patchShebangs "$out/lib/binance/fontconfig-compat"
+
+    runHook postInstall
+  '';
+
+  postFixup = ''
+    makeWrapper "$out/lib/binance/binance" "$out/lib/binance/binance-wrapped" \
+      "''${gappsWrapperArgs[@]}" \
       --prefix PATH : "${
         lib.makeBinPath [
           procps
           xdg-utils
         ]
-      }"${
-        lib.optionalString (!hasOzonePlatform)
-          " --add-flags ${lib.escapeShellArg "\${NIXOS_OZONE_WL:+\${WAYLAND_DISPLAY:+--ozone-platform=wayland}}"}"
-      }${lib.optionalString (extraArgs != "") " --add-flags ${lib.escapeShellArg extraArgs}"}
-
-    install -m755 ${./fontconfig-compat.sh} "$out/opt/Binance/fontconfig-compat"
-    patchShebangs "$out/opt/Binance/fontconfig-compat"
+      }" \
+      --add-flags "\''${NIXOS_OZONE_WL:+\''${WAYLAND_DISPLAY:+--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --enable-wayland-ime=true}}" \
+      --add-flags ${lib.escapeShellArg commandLineArgs}
 
     # Binance queries ps by session ID using its main process PID.
-    makeWrapper "$out/opt/Binance/fontconfig-compat" "$out/bin/binance" \
+    makeWrapper "$out/lib/binance/fontconfig-compat" "$out/bin/binance" \
       --prefix PATH : "${
         lib.makeBinPath [
           coreutils
           gnused
         ]
       }" \
-      --add-flags "${lib.getExe' util-linux "setsid"} --wait $out/opt/Binance/binance-wrapped"
-
-    runHook postInstall
+      --add-flags "${lib.getExe' util-linux "setsid"} --wait $out/lib/binance/binance-wrapped"
   '';
 
   meta = {
     description = "Binance Desktop Application";
     homepage = "https://www.binance.com/";
+    license = lib.licenses.unfree;
+    sourceProvenance = with lib.sourceTypes; [ binaryNativeCode ];
     mainProgram = "binance";
     platforms = [ "x86_64-linux" ];
   };
