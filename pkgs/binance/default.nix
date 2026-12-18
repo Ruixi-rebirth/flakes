@@ -43,16 +43,16 @@ stdenv.mkDerivation (finalAttrs: {
     alsa-lib
     at-spi2-core
     gtk3
+    libgbm
+    libsecret
     libxscrnsaver
     libxtst
     nss
   ];
 
   runtimeDependencies = [
-    libgbm
     libglvnd
     libnotify
-    libsecret
     libuuid
   ];
 
