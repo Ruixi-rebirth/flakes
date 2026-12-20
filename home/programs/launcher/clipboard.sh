@@ -1,35 +1,65 @@
 #!/usr/bin/env bash
+set -uo pipefail
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" &>/dev/null && pwd)"
 THEME="$DIR/clipboard_theme.rasi"
 
-# Clear option: Bold red, aligned left with the rest
-CLEAR_OPTION="󰎖  CLEAR ALL HISTORY"
-# Separator: Heavier line with a brighter color (yellowish) to be clearly visible
-SEPARATOR="━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+while true; do
+	LIST="$(cliphist list)"
 
-# Use -u 0 to mark first line as urgent, -a 1 for second line as active
-CHOICE=$( (
-	echo "$CLEAR_OPTION"
-	echo "$SEPARATOR"
-	cliphist list
-) | rofi -dmenu -p "󰅍" -theme "$THEME" -u 0 -a 1)
+	if [ -z "$LIST" ]; then
+		rofi -dmenu -no-custom -p "󰅍" -theme "$THEME" \
+			-mesg "Clipboard history is empty" \
+			</dev/null >/dev/null
+		exit 0
+	fi
 
-case "$CHOICE" in
-"$CLEAR_OPTION")
-	CONFIRM=$(echo -e "Yes\nNo" | rofi -dmenu -p "Clear history and reset IDs?" -theme "$THEME")
-	if [ "$CONFIRM" == "Yes" ]; then
-		cliphist wipe
-		rm -rf ~/.cache/cliphist/
-	fi
-	;;
-"$SEPARATOR" | "")
-	exit 0
-	;;
-*)
-	# Ensure we only process if it's a valid cliphist item
-	if [ -n "$CHOICE" ]; then
-		echo "$CHOICE" | cliphist decode | wl-copy
-	fi
-	;;
-esac
+	CHOICE="$(
+		rofi -dmenu -no-custom \
+			-p "󰅍" \
+			-theme "$THEME" \
+			-display-columns 2 \
+			-kb-custom-1 "Control+Delete,Control+x" \
+			-kb-custom-2 "Control+Shift+Delete" \
+			-mesg "Enter: Copy  |  Ctrl+X / Ctrl+Del: Delete  |  Ctrl+Shift+Del: Clear All" \
+			<<<"$LIST"
+	)"
+	STATUS=$?
+
+	case "$STATUS" in
+	0)
+		# Decode to temp file first (binary-safe for images; never clobber clipboard on decode failure)
+		if [ -n "$CHOICE" ]; then
+			TMP_FILE="$(mktemp)"
+			if printf '%s\n' "$CHOICE" | cliphist decode >"$TMP_FILE"; then
+				wl-copy <"$TMP_FILE"
+			fi
+			rm -f "$TMP_FILE"
+		fi
+		exit 0
+		;;
+	10)
+		# kb-custom-1: Delete selected entry and refresh list
+		if [ -n "$CHOICE" ]; then
+			printf '%s\n' "$CHOICE" | cliphist delete
+		fi
+		;;
+	11)
+		# kb-custom-2: Clear all history after confirmation (default: No)
+		CONFIRM="$(
+			printf 'No\nYes\n' | rofi -dmenu -no-custom \
+				-p "󰎖" \
+				-theme "$THEME" \
+				-mesg "Clear all clipboard history?"
+		)"
+		if [ "$CONFIRM" = "Yes" ]; then
+			cliphist wipe
+			wl-copy --clear 2>/dev/null || true
+			exit 0
+		fi
+		;;
+	*)
+		exit 0
+		;;
+	esac
+done

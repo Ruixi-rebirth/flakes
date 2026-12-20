@@ -201,7 +201,6 @@ in
       # Autostart #
       #-----------#
       exec_always  --no-startup-id  ${launch_waybar}/bin/launch_waybar &
-      exec_always pkill wl-paste; wl-paste --watch cliphist store
       #exec_always  ${pkgs.autotiling}/bin/autotiling
       #exec_always  --no-startup-id  mako &
 

@@ -3,6 +3,10 @@
   programs.rofi = {
     enable = true;
   };
+  services.cliphist = {
+    enable = true;
+    allowImages = true;
+  };
   home.packages = with pkgs; [
     rofi-calc
     rofi-emoji
