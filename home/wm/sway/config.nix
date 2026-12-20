@@ -191,6 +191,8 @@ in
       for_window [app_id="com.github.th_ch.youtube_music"] focus
       for_window [app_id="QQ"] move --no-auto-back-and-forth container to workspace QQ
       for_window [app_id="QQ"] focus
+      for_window [class="QQ"] move --no-auto-back-and-forth container to workspace QQ
+      for_window [class="QQ"] focus
 
       #---------------------#
       # Focus follows mouse #

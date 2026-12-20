@@ -4,7 +4,15 @@
     packages = with pkgs; [
       telegram-desktop
       # wechat
-      qq
+      # Force XWayland for QQ to avoid Electron Ozone Wayland clipboard bugs
+      (symlinkJoin {
+        name = "qq-x11";
+        paths = [ qq ];
+        nativeBuildInputs = [ makeWrapper ];
+        postBuild = ''
+          wrapProgram $out/bin/qq --unset NIXOS_OZONE_WL
+        '';
+      })
       (feishu.override {
         nss = nss_latest; # Fix issue where Feishu documents cannot be opened due to NSS version mismatch
       })
