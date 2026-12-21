@@ -27,7 +27,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   src = fetchurl {
     url = "https://download.binance.com/desktop/linux/production/binance-${finalAttrs.version}-amd64-linux.deb";
-    hash = "sha512-plYOMx1lt+/esU8bRVmNVNmtJCoZalaPCPkoDUlrGV7TzeRfZ2xeVzSem0HJYfGsLSZCZ7OY/w4EGbAE1IFmPA==";
+    hash = "sha256-dYDJBKSGe4QPS9xDu+R/IDoUiJPpaaF0XhGjLM4ctK0=";
   };
 
   nativeBuildInputs = [
@@ -50,10 +50,18 @@ stdenv.mkDerivation (finalAttrs: {
   ];
 
   runtimeDependencies = [
-    libglvnd
     libnotify
   ];
 
+  # autoPatchelfHook only adds runtimeDependencies to dynamic executables,
+  # not to shared libraries. libGLESv2.so dlopens libGL.so.1 and libEGL.so.1
+  # from libglvnd, so add libglvnd to its RUNPATH via appendRunpaths.
+  appendRunpaths = lib.makeLibraryPath [
+    libglvnd
+  ];
+
+  strictDeps = true;
+  __structuredAttrs = true;
   dontConfigure = true;
   dontBuild = true;
   dontWrapGApps = true;
@@ -90,12 +98,12 @@ stdenv.mkDerivation (finalAttrs: {
   '';
 
   meta = {
-    description = "Binance Desktop Application";
+    description = "Binance desktop application";
     homepage = "https://www.binance.com/";
-    license = lib.licenses.unfree;
-    sourceProvenance = with lib.sourceTypes; [ binaryNativeCode ];
     mainProgram = "binance";
+    sourceProvenance = with lib.sourceTypes; [ binaryNativeCode ];
+    license = lib.licenses.unfree;
+    maintainers = with lib.maintainers; [ Ruixi-rebirth ];
     platforms = [ "x86_64-linux" ];
-    maintainers = [ ];
   };
 })
