@@ -6,6 +6,10 @@
   autoPatchelfHook,
   makeWrapper,
   wrapGAppsHook3,
+  writeShellApplication,
+  curl,
+  yq-go,
+  common-updater-scripts,
   procps,
   alsa-lib,
   at-spi2-core,
@@ -96,6 +100,19 @@ stdenv.mkDerivation (finalAttrs: {
       --add-flags "\''${NIXOS_OZONE_WL:+\''${WAYLAND_DISPLAY:+--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --enable-wayland-ime=true}}" \
       --add-flags ${lib.escapeShellArg commandLineArgs}
   '';
+
+  passthru.updateScript = lib.getExe (writeShellApplication {
+    name = "update-binance";
+    runtimeInputs = [
+      curl
+      yq-go
+      common-updater-scripts
+    ];
+    text = ''
+      version=$(curl -fsSL https://ftp.binance.com/electron-desktop/linux/production/latest-linux.yml | yq -r '.version')
+      update-source-version "''${UPDATE_NIX_ATTR_PATH:-binance}" "$version"
+    '';
+  });
 
   meta = {
     description = "Binance desktop application";
