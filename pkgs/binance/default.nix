@@ -53,6 +53,11 @@ stdenv.mkDerivation (finalAttrs: {
     substituteInPlace "$out/share/applications/binance.desktop" \
       --replace-fail "/opt/Binance/binance" "$out/bin/binance"
 
+    # Do not pass NIXOS_OZONE_WL Wayland flags by default: Binance disables
+    # hardware acceleration by default, and on native Wayland with GPU
+    # compositing disabled Electron's hidden windows fail to emit
+    # ready-to-show (https://github.com/electron/electron/issues/48859).
+    # Users who enable hardware acceleration can opt in via commandLineArgs.
     makeWrapper "${lib.getExe electron}" "$out/bin/binance" \
       --add-flags "$out/share/binance/app.asar" \
       --suffix PATH : "${
@@ -62,7 +67,6 @@ stdenv.mkDerivation (finalAttrs: {
           xdg-utils
         ]
       }" \
-      --add-flags "\''${NIXOS_OZONE_WL:+\''${WAYLAND_DISPLAY:+--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --enable-wayland-ime=true}}" \
       --add-flags ${lib.escapeShellArg commandLineArgs} \
       --set-default ELECTRON_FORCE_IS_PACKAGED 1
 
